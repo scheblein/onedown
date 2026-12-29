@@ -3,6 +3,7 @@ import {
   markdownToOneNoteHtml,
 } from '../lib/markdownToOneNote';
 import {
+  detectListTypeFromHtml,
   extractRawMarkdownFromOutline,
   oneNotePageToMarkdown,
   type OneNoteContentNode,
@@ -110,14 +111,211 @@ function mapParagraphStyle(style: unknown): {
   }
 }
 
-function normalizeListType(value: unknown): OneNoteListType {
-  if (value === 'Bullet' || value === OneNote.ListType?.bullet) {
-    return 'Bullet';
+function readInfoField(
+  obj: Record<string, unknown>,
+  camelKey: string,
+  pascalKey: string
+): unknown {
+  if (camelKey in obj && obj[camelKey] !== undefined) return obj[camelKey];
+  if (pascalKey in obj && obj[pascalKey] !== undefined) return obj[pascalKey];
+  return undefined;
+}
+
+function normalizeParagraphListInfo(
+  info: unknown,
+  html: string
+): { listType: OneNoteListType; listIndex?: number } {
+  let listType: OneNoteListType = 'None';
+  let listIndex: number | undefined;
+
+  if (info && typeof info === 'object') {
+    const rec = info as Record<string, unknown>;
+    const rawListType = readInfoField(rec, 'listType', 'ListType');
+    const rawNumberType = readInfoField(rec, 'numberType', 'NumberType');
+    const rawBulletType = readInfoField(rec, 'bulletType', 'BulletType');
+    const rawIndex = readInfoField(rec, 'index', 'Index');
+
+    if (typeof rawIndex === 'number' && Number.isFinite(rawIndex) && rawIndex > 0) {
+      listIndex = rawIndex;
+    }
+
+    if (rawListType === OneNote.ListType?.number) {
+      listType = 'Number';
+    } else if (rawListType === OneNote.ListType?.bullet) {
+      listType = 'Bullet';
+    } else if (typeof rawListType === 'string') {
+      if (/number/i.test(rawListType)) listType = 'Number';
+      else if (/bullet/i.test(rawListType)) listType = 'Bullet';
+    } else if (typeof rawListType === 'number') {
+      if (rawListType === 1) listType = 'Number';
+      else if (rawListType === 2) listType = 'Bullet';
+    }
+
+    if (listType === 'None' && rawNumberType !== undefined && rawNumberType !== null) {
+      const numStr = String(rawNumberType).trim();
+      if (numStr && !/^(none|0)$/i.test(numStr)) {
+        listType = /bullet/i.test(numStr) ? 'Bullet' : 'Number';
+      }
+    }
+
+    if (listType === 'None' && rawBulletType !== undefined && rawBulletType !== null) {
+      const bulStr = String(rawBulletType).trim();
+      if (bulStr && !/^(none|0)$/i.test(bulStr)) {
+        listType = 'Bullet';
+      }
+    }
   }
-  if (value === 'Number' || value === OneNote.ListType?.number) {
-    return 'Number';
+
+  if (listType === 'None' && html) {
+    listType = detectListTypeFromHtml(html);
   }
-  return 'None';
+
+  return { listType, listIndex };
+}
+
+function delay(ms: number): Promise<void> {
+  return new Promise((resolve) => window.setTimeout(resolve, ms));
+}
+
+function isInactivePageError(err: unknown): boolean {
+  const message = err instanceof Error ? err.message : String(err);
+  return /inactive\s+page|page\s+contents.*inactive/i.test(message);
+}
+
+async function estimateNextOutlineTop(
+  context: OneNote.RequestContext,
+  page: OneNote.Page
+): Promise<number> {
+  const contents = page.contents;
+  contents.load('items');
+  await context.sync();
+
+  if (contents.items.length === 0) {
+    return 90;
+  }
+
+  for (const item of contents.items) {
+    item.load('id,type,left,top');
+  }
+  await context.sync();
+
+  const isTitleMap = new Map<string, OfficeExtension.ClientResult<boolean>>();
+  const bodyItems: OneNote.PageContent[] = [];
+  for (const item of contents.items) {
+    if (item.type === OneNote.PageContentType.outline) {
+      isTitleMap.set(item.id, item.outline.isTitle());
+    }
+  }
+  if (isTitleMap.size > 0) {
+    await context.sync();
+  }
+
+  for (const item of contents.items) {
+    if (
+      item.type === OneNote.PageContentType.outline &&
+      isTitleMap.get(item.id)?.value
+    ) {
+      continue;
+    }
+    bodyItems.push(item);
+  }
+
+  if (bodyItems.length === 0) {
+    return 90;
+  }
+
+  const outlineParagraphs = new Map<string, OneNote.ParagraphCollection>();
+  for (const item of bodyItems) {
+    if (item.type === OneNote.PageContentType.outline) {
+      item.outline.paragraphs.load('items');
+      outlineParagraphs.set(item.id, item.outline.paragraphs);
+    }
+  }
+  if (outlineParagraphs.size > 0) {
+    await context.sync();
+  }
+
+  const tableEntries: { table: OneNote.Table; outlineId: string }[] = [];
+  for (const [outlineId, paras] of outlineParagraphs.entries()) {
+    for (const para of paras.items) {
+      para.load('type,paragraphs');
+    }
+    if (paras.items.length > 0) {
+      void outlineId;
+    }
+  }
+  if (outlineParagraphs.size > 0) {
+    await context.sync();
+  }
+
+  for (const [outlineId, paras] of outlineParagraphs.entries()) {
+    for (const para of paras.items) {
+      if (para.type === OneNote.ParagraphType.table) {
+        para.table.load('rowCount,columnCount,rows');
+        tableEntries.push({ table: para.table, outlineId });
+      }
+    }
+  }
+  if (tableEntries.length > 0) {
+    await context.sync();
+    const oneByOneTables: OneNote.Table[] = [];
+    for (const { table } of tableEntries) {
+      if (table.rowCount === 1 && table.columnCount === 1) {
+        table.rows.load('items');
+        oneByOneTables.push(table);
+      }
+    }
+    if (oneByOneTables.length > 0) {
+      await context.sync();
+      for (const table of oneByOneTables) {
+        const firstRow = table.rows.items[0];
+        if (firstRow) firstRow.cells.load('items');
+      }
+      await context.sync();
+      for (const table of oneByOneTables) {
+        const firstCell = table.rows.items[0]?.cells.items[0];
+        if (firstCell) firstCell.paragraphs.load('items');
+      }
+      await context.sync();
+    }
+  }
+
+  let maxBottom = 0;
+  for (const item of bodyItems) {
+    const top = typeof item.top === 'number' ? item.top : 90;
+    let estimatedHeight = 140;
+
+    if (item.type === OneNote.PageContentType.image) {
+      estimatedHeight = 240;
+    } else if (item.type === OneNote.PageContentType.outline) {
+      const paras = outlineParagraphs.get(item.id);
+      if (paras) {
+        let sum = 0;
+        for (const para of paras.items) {
+          if (para.type === OneNote.ParagraphType.table) {
+            const t = para.table;
+            if (t.rowCount === 1 && t.columnCount === 1) {
+              const cellParaCount =
+                t.rows.items?.[0]?.cells.items?.[0]?.paragraphs.items?.length ?? 1;
+              sum += Math.max(1, cellParaCount) * 26 + 36;
+            } else {
+              sum += Math.max(1, t.rowCount) * 34 + 32;
+            }
+          } else if (para.type === OneNote.ParagraphType.image) {
+            sum += 240;
+          } else {
+            const childCount = para.paragraphs.items?.length ?? 0;
+            sum += 28 + childCount * 24;
+          }
+        }
+        estimatedHeight = Math.max(140, sum);
+      }
+    }
+
+    maxBottom = Math.max(maxBottom, top + estimatedHeight);
+  }
+
+  return Math.max(90, Math.round(maxBottom + 48));
 }
 
 async function readParagraphCollection(
@@ -170,6 +368,7 @@ async function readParagraphCollection(
     if (para.type === OneNote.ParagraphType.richText) {
       const info = infoResults.get(para.id)?.value;
       const html = htmlResults.get(para.id)?.value ?? '';
+      const { listType, listIndex } = normalizeParagraphListInfo(info, html);
       const styleMeta = options.includeStyles
         ? mapParagraphStyle(para.richText.style)
         : {};
@@ -177,8 +376,8 @@ async function readParagraphCollection(
         type: 'richText',
         text: para.richText.text ?? '',
         html,
-        listType: normalizeListType(info?.listType),
-        listIndex: info?.index,
+        listType,
+        listIndex,
         ...styleMeta,
         children,
       });
@@ -462,17 +661,83 @@ export async function insertMarkdownToOneNote(
     };
   }
 
+  if (options.target === 'new-page') {
+    const html = conversion.html || '<p></p>';
+    const newPageId = await OneNote.run(async (context) => {
+      const section = context.application.getActiveSection();
+      const newPage = section.addPage(conversion.title || 'Untitled Markdown');
+      newPage.load('id');
+      context.application.navigateToPage(newPage);
+      await context.sync();
+      return newPage.id;
+    });
+
+    // Wait for OneNote Web to finish activating the new page before adding content
+    const maxAttempts = 12;
+    let lastError: unknown;
+    let inserted = false;
+
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      await delay(250);
+      try {
+        const done = await OneNote.run(async (context) => {
+          const activePage = context.application.getActivePage();
+          activePage.load('id');
+          await context.sync();
+
+          if (newPageId && activePage.id !== newPageId && attempt < maxAttempts) {
+            return false;
+          }
+
+          const targetOutline = activePage.addOutline(36, 90, html);
+          await context.sync();
+
+          if (options.applyNativeStyling !== false) {
+            await applyNativeStylingToOutline(
+              context,
+              targetOutline,
+              conversion.hasTables,
+              conversion.hasCodeBlocks,
+              conversion.tableHeaderRows
+            );
+          }
+          return true;
+        });
+
+        if (done) {
+          inserted = true;
+          break;
+        }
+      } catch (err) {
+        lastError = err;
+        if (isInactivePageError(err) && attempt < maxAttempts) {
+          continue;
+        }
+        throw err;
+      }
+    }
+
+    if (!inserted) {
+      throw (
+        lastError instanceof Error
+          ? lastError
+          : new Error('Timed out waiting for the new page to become active.')
+      );
+    }
+
+    return {
+      title: conversion.title,
+      targetUsed: options.target,
+      demoMode: false,
+      previewHtml: conversion.html,
+    };
+  }
+
   await OneNote.run(async (context) => {
     const html = conversion.html || '<p></p>';
     let targetOutline: OneNote.Outline | null = null;
 
-    if (options.target === 'new-page') {
-      const section = context.application.getActiveSection();
-      const newPage = section.addPage(conversion.title || 'Untitled Markdown');
-      targetOutline = newPage.addOutline(36, 90, html);
-      context.application.navigateToPage(newPage);
-      await context.sync();
-    } else if (options.target === 'replace-page') {
+    if (options.target === 'replace-page') {
       const page = context.application.getActivePage();
       const existingContents = page.contents;
       existingContents.load('items');
@@ -515,17 +780,7 @@ export async function insertMarkdownToOneNote(
       }
     } else if (options.target === 'new-outline') {
       const page = context.application.getActivePage();
-      const contents = page.contents;
-      contents.load('items,top');
-      await context.sync();
-
-      let nextTop = 90;
-      for (const item of contents.items) {
-        if (typeof item.top === 'number' && item.top >= nextTop) {
-          nextTop = item.top + 120;
-        }
-      }
-
+      const nextTop = await estimateNextOutlineTop(context, page);
       targetOutline = page.addOutline(36, nextTop, html);
       await context.sync();
     } else {
@@ -829,6 +1084,7 @@ async function readRunParagraphs(
   const nodes: OneNoteParagraphNode[] = [];
   for (const para of paragraphs) {
     const info = infoMap.get(para.id)?.value;
+    const { listType, listIndex } = normalizeParagraphListInfo(info, '');
     const children =
       para.paragraphs.items && para.paragraphs.items.length > 0
         ? await readParagraphCollection(context, para.paragraphs, {
@@ -841,8 +1097,8 @@ async function readRunParagraphs(
       type: 'richText',
       text: para.richText.text ?? '',
       html: '',
-      listType: normalizeListType(info?.listType),
-      listIndex: info?.index,
+      listType,
+      listIndex,
       children,
     });
   }

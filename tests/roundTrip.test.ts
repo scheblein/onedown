@@ -59,18 +59,31 @@ function simulateOneNoteFromHtml(html: string): OneNoteParagraphNode[] {
       nodes.push({
         type: 'table',
         rows: trEls.map((tr) => ({
-          cells: Array.from(tr.querySelectorAll('td')).map((td) => ({
-            shadingColor: is1x1 ? '#F3F2F1' : undefined,
-            paragraphs: [
-              {
-                type: 'richText',
-                text: td.textContent ?? '',
-                html: td.innerHTML,
-                listType: 'None',
-                children: [],
-              },
-            ],
-          })),
+          cells: Array.from(tr.querySelectorAll('td')).map((td) => {
+            const pEls = Array.from(td.querySelectorAll('p'));
+            const cellParagraphs: OneNoteParagraphNode[] =
+              pEls.length > 0
+                ? pEls.map((p) => ({
+                    type: 'richText' as const,
+                    text: p.textContent ?? '',
+                    html: p.innerHTML,
+                    listType: 'None' as const,
+                    children: [],
+                  }))
+                : [
+                    {
+                      type: 'richText' as const,
+                      text: td.textContent ?? '',
+                      html: td.innerHTML,
+                      listType: 'None' as const,
+                      children: [],
+                    },
+                  ];
+            return {
+              shadingColor: is1x1 ? '#F3F2F1' : undefined,
+              paragraphs: cellParagraphs,
+            };
+          }),
         })),
         children: [],
       });
@@ -148,5 +161,69 @@ describe('Markdown ↔ OneNote round-trip', () => {
     expect(roundTripped).toContain('| **Item** | **Owner** |');
     expect(roundTripped).toContain('| Build | Alex |');
     expect(roundTripped).toContain('```\nconst a = 1;\n  console.log(a);\n```');
+  });
+
+  it('round-trips Test 2/3 structure with table inline code, multi-line code block, and numbered list', () => {
+    const input = [
+      '# API Release Checklist',
+      '',
+      '### Service Matrix',
+      '',
+      '| Service | Owner | Latency | Status |',
+      '| --- | --- | --- | --- |',
+      '| Auth | Alex | 12ms | **Ready** |',
+      '| Billing | Sam | 45ms | *In QA* |',
+      '| Search | Jordan | 28ms | `Pending` |',
+      '',
+      '### Sample Request',
+      '',
+      '```typescript',
+      'async function fetchStatus(endpoint: string) {',
+      '  const res = await fetch(endpoint);',
+      '  if (!res.ok) {',
+      '    throw new Error(`HTTP ${res.status}`);',
+      '  }',
+      '  return res.json();',
+      '}',
+      '```',
+      '',
+      '1. Run smoke tests',
+      '2. Tag `v1.0.0`',
+      '3. Announce in `#releases`',
+    ].join('\n');
+
+    const converted = markdownToOneNoteHtml(input, { extractTitle: true });
+    const snapshotParagraphs = simulateOneNoteFromHtml(converted.html);
+    const roundTripped = oneNotePageToMarkdown({
+      title: converted.title ?? '',
+      contents: [
+        {
+          type: 'outline',
+          left: 36,
+          top: 90,
+          isTitle: false,
+          paragraphs: snapshotParagraphs,
+        },
+      ],
+    });
+
+    expect(roundTripped).toContain('# API Release Checklist');
+    expect(roundTripped).toContain('| Search | Jordan | 28ms | `Pending` |');
+    expect(roundTripped).toContain(
+      [
+        '```',
+        'async function fetchStatus(endpoint: string) {',
+        '  const res = await fetch(endpoint);',
+        '  if (!res.ok) {',
+        '    throw new Error(`HTTP ${res.status}`);',
+        '  }',
+        '  return res.json();',
+        '}',
+        '```',
+      ].join('\n')
+    );
+    expect(roundTripped).toContain(
+      ['1. Run smoke tests', '2. Tag `v1.0.0`', '3. Announce in `#releases`'].join('\n')
+    );
   });
 });

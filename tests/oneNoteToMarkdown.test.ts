@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  detectListTypeFromHtml,
   extractRawMarkdownFromOutline,
   oneNotePageToMarkdown,
   type OneNotePageSnapshot,
@@ -229,6 +230,113 @@ describe('oneNotePageToMarkdown', () => {
     expect(oneNotePageToMarkdown(snapshot, { embedImages: true })).toBe(
       '![Logo](data:image/png;base64,AAA=)'
     );
+  });
+
+  it('converts inline code spans with only background-color (when OneNote strips font-family)', () => {
+    const snapshot: OneNotePageSnapshot = {
+      title: '',
+      contents: [
+        {
+          type: 'outline',
+          left: 0,
+          top: 0,
+          isTitle: false,
+          paragraphs: [
+            {
+              type: 'richText',
+              text: 'Pending and Ready',
+              html: '<p><span style="background-color:#f3f2f1">Pending</span> and <span style="background-color: rgb(243, 242, 241)">Ready</span></p>',
+              listType: 'None',
+              children: [],
+            },
+          ],
+        },
+      ],
+    };
+
+    expect(oneNotePageToMarkdown(snapshot, { includeTitle: false })).toBe(
+      '`Pending` and `Ready`'
+    );
+  });
+
+  it('does not indent children attached beneath a table or heading', () => {
+    const snapshot: OneNotePageSnapshot = {
+      title: '',
+      contents: [
+        {
+          type: 'outline',
+          left: 0,
+          top: 0,
+          isTitle: false,
+          paragraphs: [
+            {
+              type: 'richText',
+              text: 'Heading',
+              html: '<h2>Heading</h2>',
+              listType: 'None',
+              children: [
+                {
+                  type: 'richText',
+                  text: 'Paragraph under heading',
+                  html: '<p>Paragraph under heading</p>',
+                  listType: 'None',
+                  children: [],
+                },
+              ],
+            },
+            {
+              type: 'table',
+              rows: [
+                {
+                  cells: [
+                    {
+                      shadingColor: '#F3F2F1',
+                      paragraphs: [
+                        { type: 'richText', text: 'const a = 1;', html: '<p>const a = 1;</p>', listType: 'None', children: [] },
+                        { type: 'richText', text: '\u00a0', html: '<p>&nbsp;</p>', listType: 'None', children: [] },
+                        { type: 'richText', text: 'const b = 2;', html: '<p>const b = 2;</p>', listType: 'None', children: [] },
+                      ],
+                    },
+                  ],
+                },
+              ],
+              children: [
+                {
+                  type: 'richText',
+                  text: 'Run smoke tests',
+                  html: '<p>Run smoke tests</p>',
+                  listType: 'Number',
+                  listIndex: 1,
+                  children: [],
+                },
+                {
+                  type: 'richText',
+                  text: 'Tag release',
+                  html: '<p>Tag release</p>',
+                  listType: 'Number',
+                  listIndex: 2,
+                  children: [],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+
+    const md = oneNotePageToMarkdown(snapshot, { includeTitle: false });
+    expect(md).toContain('## Heading\n\nParagraph under heading');
+    expect(md).toContain('```\nconst a = 1;\n\nconst b = 2;\n```');
+    expect(md).toContain('\n1. Run smoke tests\n2. Tag release');
+    expect(md).not.toContain('  1. Run smoke tests');
+  });
+});
+
+describe('detectListTypeFromHtml', () => {
+  it('detects ordered and unordered list tags as fallback', () => {
+    expect(detectListTypeFromHtml('<ol><li>Item</li></ol>')).toBe('Number');
+    expect(detectListTypeFromHtml('<ul><li>Item</li></ul>')).toBe('Bullet');
+    expect(detectListTypeFromHtml('<p>Plain paragraph</p>')).toBe('None');
   });
 });
 

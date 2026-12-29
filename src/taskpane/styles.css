@@ -344,6 +344,12 @@ body {
   font-size: 12.5px;
   line-height: 1.45;
   overflow-wrap: anywhere;
+  outline: none;
+}
+
+.preview:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
 }
 
 .preview h1,

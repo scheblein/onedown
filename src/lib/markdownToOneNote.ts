@@ -23,7 +23,7 @@ export interface OneNoteConversionResult {
 }
 
 const HR_MARKER = '──────────────────────────────';
-const MONO_FONT = "Consolas,'Courier New',monospace";
+const MONO_FONT = 'Courier New';
 
 export function escapeHtml(value: string): string {
   return value
@@ -92,18 +92,22 @@ export function sanitizeImageSrc(raw: string | null | undefined): string | null 
   return null;
 }
 
-function formatCodeLines(code: string): string {
+function formatCodeParagraphs(code: string): string {
   const normalized = code.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
   const lines = normalized.split('\n');
-  // Preserve leading spaces and consecutive spaces inside OneNote paragraphs
+  // Emit one <p> per line (OneNote Web inflates <br/> inside <td> into extra blank lines)
   return lines
     .map((line) => {
+      if (line.length === 0) {
+        return `<p><span style="font-family:${MONO_FONT};">&nbsp;</span></p>`;
+      }
       const escaped = escapeHtml(line);
-      return escaped
+      const withSpaces = escaped
         .replace(/^ +/, (spaces) => '&nbsp;'.repeat(spaces.length))
         .replace(/ {2,}/g, (spaces) => '&nbsp;'.repeat(spaces.length));
+      return `<p><span style="font-family:${MONO_FONT};">${withSpaces}</span></p>`;
     })
-    .join('<br/>');
+    .join('');
 }
 
 function inlineTokensToPlainText(tokens: Token[] | undefined): string {
@@ -163,9 +167,8 @@ export function markdownToOneNoteHtml(
     },
 
     codespan({ text }: Tokens.Codespan): string {
-      // Marked already escapes or passes raw code text depending on version; normalize cleanly
-      const raw = unescapeHtmlEntities(text);
-      return `<span style="font-family:${MONO_FONT};background-color:#f3f2f1;">${escapeHtml(raw)}</span>`;
+      // In marked v15, Tokens.Codespan.text is already raw (do not unescape HTML entities)
+      return `<span style="font-family:${MONO_FONT};background-color:#f3f2f1;">${escapeHtml(text)}</span>`;
     },
 
     code({ text, lang }: Tokens.Code): string {
@@ -183,7 +186,7 @@ export function markdownToOneNoteHtml(
         options.includeCodeLanguageHeader && cleanLang
           ? `<p><span style="font-family:${MONO_FONT};color:#605e5c;"><b>${escapeHtml(cleanLang)}</b></span></p>`
           : '';
-      const bodyHtml = `<p><span style="font-family:${MONO_FONT};">${formatCodeLines(rawCode)}</span></p>`;
+      const bodyHtml = formatCodeParagraphs(rawCode);
 
       return `<table><tr><td>${headerHtml}${bodyHtml}</td></tr></table>\n`;
     },

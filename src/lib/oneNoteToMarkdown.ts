@@ -87,6 +87,8 @@ export interface OneNoteToMarkdownOptions {
 }
 
 const CODE_BG_COLORS = new Set(['#f3f2f1', '#f5f5f5', '#eeeeee', '#f4f4f4', '#f6f8fa']);
+const INLINE_CODE_BG_RE =
+  /^(?:#f3f2f1|#f5f5f5|rgb\(\s*243\s*,\s*242\s*,\s*241\s*\)|rgb\(\s*245\s*,\s*245\s*,\s*245\s*\))$/i;
 const MONO_FAMILY_RE = /consolas|courier|monospace|menlo|monaco|fira\s*code|sf\s*mono/i;
 const HR_LINE_RE = /^─{10,}$/;
 const QUOTE_PREFIX_RE = /^▎\s?/;
@@ -121,6 +123,13 @@ function hasStyleProp(styleAttr: string, prop: string, valueRe: RegExp): boolean
   return false;
 }
 
+function hasCodeBackground(styleAttr: string): boolean {
+  return (
+    hasStyleProp(styleAttr, 'background-color', INLINE_CODE_BG_RE) ||
+    hasStyleProp(styleAttr, 'background', INLINE_CODE_BG_RE)
+  );
+}
+
 function isMonospaceElement(el: Element): boolean {
   const tag = el.tagName.toLowerCase();
   if (tag === 'code' || tag === 'pre' || tag === 'tt') return true;
@@ -129,6 +138,25 @@ function isMonospaceElement(el: Element): boolean {
     return true;
   }
   return false;
+}
+
+function isInlineCodeElement(el: Element): boolean {
+  if (isMonospaceElement(el)) return true;
+  const tag = el.tagName.toLowerCase();
+  if (tag === 'span') {
+    const style = el.getAttribute('style') ?? '';
+    if (style && hasCodeBackground(style)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export function detectListTypeFromHtml(html: string): OneNoteListType {
+  if (!html || !html.trim()) return 'None';
+  if (/<ol\b/i.test(html)) return 'Number';
+  if (/<ul\b/i.test(html)) return 'Bullet';
+  return 'None';
 }
 
 function isHtmlEntirelyMonospace(html: string): boolean {
@@ -216,8 +244,8 @@ function nodeToMarkdown(node: Node): string {
     return wrapInlineCode(el.textContent ?? '');
   }
 
-  // Handle inline monospace spans (e.g., emitted by markdownToOneNote)
-  if (tag === 'span' && isMonospaceElement(el)) {
+  // Handle inline monospace or code-shaded spans (OneNote Web strips font-family on inline spans)
+  if (tag === 'span' && isInlineCodeElement(el)) {
     const raw = el.textContent ?? '';
     return wrapInlineCode(raw);
   }
@@ -283,13 +311,14 @@ function parseRichTextHtml(html: string, fallbackText: string): ParsedRichText {
 
 function htmlToPlainLines(html: string, fallbackText: string): string {
   if (!html || !html.trim()) {
-    return normalizeSpaces(fallbackText);
+    const rawFallback = fallbackText === '\u00a0' ? '' : fallbackText;
+    return normalizeSpaces(rawFallback);
   }
   const parser = new DOMParser();
   const doc = parser.parseFromString(html, 'text/html');
   const walk = (node: Node): string => {
     if (node.nodeType === Node.TEXT_NODE) {
-      return normalizeSpaces(node.textContent ?? '');
+      return node.textContent ?? '';
     }
     if (node.nodeType !== Node.ELEMENT_NODE) {
       return '';
@@ -304,7 +333,15 @@ function htmlToPlainLines(html: string, fallbackText: string): string {
     return inner;
   };
   const result = walk(doc.body);
-  return result || normalizeSpaces(fallbackText);
+  // Treat a single non-breaking space line (emitted for blank code lines) as empty
+  if (result === '\u00a0') return '';
+  if (result) {
+    return result
+      .split('\n')
+      .map((line) => (line === '\u00a0' ? '' : normalizeSpaces(line)))
+      .join('\n');
+  }
+  return fallbackText === '\u00a0' ? '' : normalizeSpaces(fallbackText);
 }
 
 function formatImageMarkdown(
@@ -352,7 +389,8 @@ function tableToCodeBlock(table: OneNoteTableParagraph): string {
   const lines: string[] = [];
   for (const p of cell.paragraphs) {
     if (p.type === 'richText') {
-      lines.push(htmlToPlainLines(p.html, p.text));
+      const line = htmlToPlainLines(p.html, p.text).replace(/[\r\n]+$/, '');
+      lines.push(line);
     }
   }
   const code = lines.join('\n').replace(/\n+$/, '');
@@ -482,7 +520,9 @@ function renderParagraphs(
       }
 
       if (para.children.length > 0) {
-        lines.push(...renderParagraphs(para.children, depth + 1, embedImages));
+        const nextDepth =
+          para.listType === 'Bullet' || para.listType === 'Number' ? depth + 1 : depth;
+        lines.push(...renderParagraphs(para.children, nextDepth, embedImages));
       }
       continue;
     }
@@ -500,7 +540,7 @@ function renderParagraphs(
         lines.push('');
       }
       if (para.children.length > 0) {
-        lines.push(...renderParagraphs(para.children, depth + 1, embedImages));
+        lines.push(...renderParagraphs(para.children, depth, embedImages));
       }
       continue;
     }
@@ -508,7 +548,7 @@ function renderParagraphs(
     if (para.type === 'image') {
       lines.push(`${indent}${formatImageMarkdown(para, embedImages)}`);
       if (para.children.length > 0) {
-        lines.push(...renderParagraphs(para.children, depth + 1, embedImages));
+        lines.push(...renderParagraphs(para.children, depth, embedImages));
       }
       continue;
     }

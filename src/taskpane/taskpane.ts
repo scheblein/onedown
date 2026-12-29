@@ -167,7 +167,10 @@ function initUI(): void {
       mdPreview.appendChild(bodyWrapper);
       return;
     }
-    parts.push(result.html || '<p><em>Nothing to preview yet.</em></p>');
+    parts.push(
+      result.html ||
+        '<p><em>Paste Markdown here (Ctrl/Cmd+V) or switch to Edit.</em></p>'
+    );
     mdPreview.innerHTML = parts.join('');
   };
 
@@ -236,6 +239,36 @@ function initUI(): void {
   chkExtractTitle.addEventListener('change', () => {
     if (!mdPreview.classList.contains('hidden')) renderPreview();
   });
+
+  const handlePasteInMdTab = (event: ClipboardEvent) => {
+    // Only handle when MD -> OneNote tab is visible
+    if (panelMdToOn.classList.contains('hidden')) return;
+    const target = event.target as HTMLElement | null;
+    if (
+      target &&
+      (target === mdInput ||
+        target === mdOutput ||
+        ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))
+    ) {
+      return;
+    }
+    const pasted = event.clipboardData?.getData('text/plain');
+    if (!pasted || !pasted.trim()) return;
+    event.preventDefault();
+    mdInput.value = pasted;
+    updateInputMeta();
+    if (!mdPreview.classList.contains('hidden')) {
+      renderPreview();
+    }
+    if (chkAutoPaste.checked) {
+      void runInsert(pasted);
+    } else {
+      setStatus('Pasted Markdown into Preview.', 'ok');
+    }
+  };
+
+  mdPreview.addEventListener('paste', handlePasteInMdTab);
+  document.addEventListener('paste', handlePasteInMdTab);
 
   // Auto-insert immediately on paste when toggled on
   mdInput.addEventListener('paste', (event) => {

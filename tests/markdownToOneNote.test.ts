@@ -65,14 +65,16 @@ describe('markdownToOneNoteHtml', () => {
     expect(result.html).not.toMatch(/<\/?(?:thead|tbody|th)\b/i);
   });
 
-  it('renders fenced code blocks as 1x1 monospace tables preserving indentation', () => {
-    const md = '```ts\nfunction hi() {\n  return "ok";\n}\n```';
+  it('renders fenced code blocks as 1x1 monospace tables with one <p> per line preserving indentation and blank lines', () => {
+    const md = '```ts\nfunction hi() {\n\n  return "ok";\n}\n```';
     const result = markdownToOneNoteHtml(md);
 
     expect(result.hasCodeBlocks).toBe(true);
     expect(result.codeBlockMarkers).toEqual(['function hi() {']);
-    expect(result.html).toContain('<table><tr><td><p><span style="font-family:Consolas');
-    expect(result.html).toContain('<br/>&nbsp;&nbsp;return &quot;ok&quot;;');
+    expect(result.html).toContain(
+      '<table><tr><td><p><span style="font-family:Courier New;">function hi() {</span></p><p><span style="font-family:Courier New;">&nbsp;</span></p><p><span style="font-family:Courier New;">&nbsp;&nbsp;return &quot;ok&quot;;</span></p><p><span style="font-family:Courier New;">}</span></p></td></tr></table>'
+    );
+    expect(result.html).not.toMatch(/<br\s*\/?>/i);
     expect(result.html).not.toMatch(/<\/?(?:pre|code)\b/i);
   });
 
@@ -81,7 +83,7 @@ describe('markdownToOneNoteHtml', () => {
     const result = markdownToOneNoteHtml(md);
 
     expect(result.html).toContain(
-      '<span style="font-family:Consolas,\'Courier New\',monospace;background-color:#f3f2f1;">npm test</span>'
+      '<span style="font-family:Courier New;background-color:#f3f2f1;">npm test</span>'
     );
     expect(result.html).toContain('<p><i>▎ Quoted line</i></p>');
     expect(result.html).toContain('<p>──────────────────────────────</p>');
@@ -107,11 +109,11 @@ describe('markdownToOneNoteHtml', () => {
     expect(result.html).toContain('&lt;script&gt;');
   });
 
-  it('escapes HTML entities inside inline code and fenced code blocks', () => {
-    const md = 'Inline `<div>` and:\n\n```html\n<a href="x">hi</a>\n```';
+  it('escapes HTML entities inside inline code and fenced code blocks without unescaping &amp;', () => {
+    const md = 'Inline `<div class="x">&amp;</div>` and:\n\n```html\n<a href="x">&amp;</a>\n```';
     const result = markdownToOneNoteHtml(md);
-    expect(result.html).toContain('&lt;div&gt;');
-    expect(result.html).toContain('&lt;a href=&quot;x&quot;&gt;hi&lt;/a&gt;');
+    expect(result.html).toContain('&lt;div class=&quot;x&quot;&gt;&amp;amp;&lt;/div&gt;');
+    expect(result.html).toContain('&lt;a href=&quot;x&quot;&gt;&amp;amp;&lt;/a&gt;');
   });
 });
 
