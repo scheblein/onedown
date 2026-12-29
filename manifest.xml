@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<OfficeApp xmlns="http://schemas.microsoft.com/office/appforoffice/1.1"
+           xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+           xmlns:bt="http://schemas.microsoft.com/office/officeappbasictypes/1.0"
+           xmlns:ov="http://schemas.microsoft.com/office/taskpaneappversionoverrides"
+           xsi:type="TaskPaneApp">
+  <Id>c7b8e4a2-91f3-4d6e-b5a1-3f8c2d7e9041</Id>
+  <Version>1.0.0.0</Version>
+  <ProviderName>OneDown</ProviderName>
+  <DefaultLocale>en-US</DefaultLocale>
+  <DisplayName DefaultValue="OneDown"/>
+  <Description DefaultValue="Convert Markdown to native OneNote content and export OneNote pages to Markdown."/>
+  <IconUrl DefaultValue="https://scheblein.github.io/onedown/assets/icon-32.png"/>
+  <HighResolutionIconUrl DefaultValue="https://scheblein.github.io/onedown/assets/icon-64.png"/>
+  <SupportUrl DefaultValue="https://github.com/scheblein/onedown"/>
+  <AppDomains>
+    <AppDomain>https://scheblein.github.io</AppDomain>
+  </AppDomains>
+  <Hosts>
+    <Host Name="Notebook"/>
+  </Hosts>
+  <Requirements>
+    <Sets DefaultMinVersion="1.1">
+      <Set Name="OneNoteApi" MinVersion="1.1"/>
+    </Sets>
+  </Requirements>
+  <DefaultSettings>
+    <SourceLocation DefaultValue="https://scheblein.github.io/onedown/taskpane.html"/>
+  </DefaultSettings>
+  <Permissions>ReadWriteDocument</Permissions>
+  <VersionOverrides xmlns="http://schemas.microsoft.com/office/taskpaneappversionoverrides" xsi:type="VersionOverridesV1_0">
+    <Hosts>
+      <Host xsi:type="Notebook">
+        <DesktopFormFactor>
+          <GetStarted>
+            <Title resid="OneDown.GetStarted.Title"/>
+            <Description resid="OneDown.GetStarted.Description"/>
+            <LearnMoreUrl resid="OneDown.Support.Url"/>
+          </GetStarted>
+          <FunctionFile resid="OneDown.Commands.Url"/>
+          <ExtensionPoint xsi:type="PrimaryCommandSurface">
+            <OfficeTab id="TabHome">
+              <Group id="OneDown.HomeGroup">
+                <Label resid="OneDown.Group.Label"/>
+                <Icon>
+                  <bt:Image size="16" resid="OneDown.Icon.16"/>
+                  <bt:Image size="32" resid="OneDown.Icon.32"/>
+                  <bt:Image size="80" resid="OneDown.Icon.80"/>
+                </Icon>
+                <Control xsi:type="Button" id="OneDown.ShowTaskpaneBtn">
+                  <Label resid="OneDown.TaskpaneBtn.Label"/>
+                  <Supertip>
+                    <Title resid="OneDown.TaskpaneBtn.Label"/>
+                    <Description resid="OneDown.TaskpaneBtn.Tooltip"/>
+                  </Supertip>
+                  <Icon>
+                    <bt:Image size="16" resid="OneDown.Icon.16"/>
+                    <bt:Image size="32" resid="OneDown.Icon.32"/>
+                    <bt:Image size="80" resid="OneDown.Icon.80"/>
+                  </Icon>
+                  <Action xsi:type="ShowTaskpane">
+                    <TaskpaneId>OneDown.MainTaskpane</TaskpaneId>
+                    <SourceLocation resid="OneDown.Taskpane.Url"/>
+                  </Action>
+                </Control>
+                <Control xsi:type="Button" id="OneDown.ConvertMdBtn">
+                  <Label resid="OneDown.ConvertBtn.Label"/>
+                  <Supertip>
+                    <Title resid="OneDown.ConvertBtn.Label"/>
+                    <Description resid="OneDown.ConvertBtn.Tooltip"/>
+                  </Supertip>
+                  <Icon>
+                    <bt:Image size="16" resid="OneDown.Icon.16"/>
+                    <bt:Image size="32" resid="OneDown.Icon.32"/>
+                    <bt:Image size="80" resid="OneDown.Icon.80"/>
+                  </Icon>
+                  <Action xsi:type="ExecuteFunction">
+                    <FunctionName>convertActiveOutlineMarkdown</FunctionName>
+                  </Action>
+                </Control>
+              </Group>
+            </OfficeTab>
+          </ExtensionPoint>
+        </DesktopFormFactor>
+      </Host>
+    </Hosts>
+    <Resources>
+      <bt:Images>
+        <bt:Image id="OneDown.Icon.16" DefaultValue="https://scheblein.github.io/onedown/assets/icon-16.png"/>
+        <bt:Image id="OneDown.Icon.32" DefaultValue="https://scheblein.github.io/onedown/assets/icon-32.png"/>
+        <bt:Image id="OneDown.Icon.80" DefaultValue="https://scheblein.github.io/onedown/assets/icon-80.png"/>
+      </bt:Images>
+      <bt:Urls>
+        <bt:Url id="OneDown.Support.Url" DefaultValue="https://github.com/scheblein/onedown"/>
+        <bt:Url id="OneDown.Commands.Url" DefaultValue="https://scheblein.github.io/onedown/commands.html"/>
+        <bt:Url id="OneDown.Taskpane.Url" DefaultValue="https://scheblein.github.io/onedown/taskpane.html"/>
+      </bt:Urls>
+      <bt:ShortStrings>
+        <bt:String id="OneDown.GetStarted.Title" DefaultValue="Welcome to OneDown"/>
+        <bt:String id="OneDown.Group.Label" DefaultValue="OneDown"/>
+        <bt:String id="OneDown.TaskpaneBtn.Label" DefaultValue="OneDown"/>
+        <bt:String id="OneDown.ConvertBtn.Label" DefaultValue="Convert MD"/>
+      </bt:ShortStrings>
+      <bt:LongStrings>
+        <bt:String id="OneDown.GetStarted.Description" DefaultValue="Convert pasted Markdown into native OneNote formatting or export any page back to GitHub-Flavored Markdown."/>
+        <bt:String id="OneDown.TaskpaneBtn.Tooltip" DefaultValue="Open the OneDown pane to convert Markdown to OneNote, auto-insert on paste, or export pages to Markdown."/>
+        <bt:String id="OneDown.ConvertBtn.Tooltip" DefaultValue="Convert raw Markdown pasted onto the active outline (or entire page) into native OneNote formatting in one click."/>
+      </bt:LongStrings>
+    </Resources>
+  </VersionOverrides>
+</OfficeApp>

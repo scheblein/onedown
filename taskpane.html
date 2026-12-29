@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>OneDown — Markdown for OneNote</title>
+    <link rel="icon" type="image/png" href="./assets/icon-32.png" />
+    <script
+      type="text/javascript"
+      src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"
+    ></script>
+    <link rel="stylesheet" href="./src/taskpane/styles.css" />
+  </head>
+  <body>
+    <div class="app">
+      <header class="app-header">
+        <div class="brand">
+          <img src="./assets/icon-32.png" alt="OneDown" class="brand-icon" width="22" height="22" />
+          <span class="brand-title">OneDown</span>
+        </div>
+        <span id="host-badge" class="badge badge-pending">Connecting…</span>
+      </header>
+
+      <nav class="tab-bar" role="tablist" aria-label="Conversion mode">
+        <button
+          id="tab-md-to-on"
+          class="tab active"
+          type="button"
+          role="tab"
+          aria-selected="true"
+          aria-controls="panel-md-to-on"
+        >
+          MD → OneNote
+        </button>
+        <button
+          id="tab-on-to-md"
+          class="tab"
+          type="button"
+          role="tab"
+          aria-selected="false"
+          aria-controls="panel-on-to-md"
+        >
+          OneNote → MD
+        </button>
+      </nav>
+
+      <main class="app-main">
+        <!-- Tab 1: Markdown -> OneNote -->
+        <section id="panel-md-to-on" class="panel" role="tabpanel" aria-labelledby="tab-md-to-on">
+          <div class="card card-accent">
+            <div class="card-header">
+              <span class="card-title">Convert pasted Markdown</span>
+              <span class="chip">1-click</span>
+            </div>
+            <p class="card-hint">
+              Paste Markdown straight onto your OneNote page, then convert it in place.
+              You can also use the <strong>Convert MD</strong> button on the <strong>Home</strong> tab.
+            </p>
+            <div class="inline-row">
+              <select id="inplace-scope" class="select" aria-label="Conversion scope">
+                <option value="auto">Active outline (auto)</option>
+                <option value="entire-page">Entire page</option>
+              </select>
+              <button id="btn-convert-inplace" class="btn btn-primary" type="button">
+                Convert Page
+              </button>
+            </div>
+          </div>
+
+          <div class="editor-section">
+            <div class="editor-toolbar">
+              <div class="segmented" role="tablist" aria-label="Editor view">
+                <button id="mode-edit" class="seg-btn active" type="button" role="tab" aria-selected="true">
+                  Edit
+                </button>
+                <button id="mode-preview" class="seg-btn" type="button" role="tab" aria-selected="false">
+                  Preview
+                </button>
+              </div>
+              <div class="toolbar-actions">
+                <button id="btn-sample" class="btn-link" type="button">Sample</button>
+                <button id="btn-clear" class="btn-link" type="button">Clear</button>
+              </div>
+            </div>
+
+            <label class="toggle-row" for="chk-auto-paste">
+              <input id="chk-auto-paste" type="checkbox" />
+              <span>Auto-insert on paste</span>
+            </label>
+
+            <textarea
+              id="md-input"
+              class="textarea"
+              placeholder="# Heading&#10;&#10;Paste or type **Markdown** here…&#10;&#10;- Item one&#10;- Item two"
+              spellcheck="false"
+            ></textarea>
+
+            <div id="md-preview" class="preview hidden" aria-live="polite"></div>
+
+            <div class="meta-bar">
+              <span id="md-input-stats">0 lines · 0 chars</span>
+              <span id="md-detect-hint" class="detect-hint"></span>
+            </div>
+          </div>
+
+          <div class="card">
+            <label class="field-label" for="insert-target">Insert target</label>
+            <select id="insert-target" class="select full-width">
+              <option value="active-outline">At cursor / active outline</option>
+              <option value="new-outline">New outline below content</option>
+              <option value="replace-page">Replace active page body</option>
+              <option value="new-page">New page in current section</option>
+            </select>
+
+            <div class="options-stack">
+              <label class="checkbox-row" for="chk-extract-title">
+                <input id="chk-extract-title" type="checkbox" checked />
+                <span>Use leading <code># H1</code> as page title</span>
+              </label>
+              <label class="checkbox-row" for="chk-native-styling">
+                <input id="chk-native-styling" type="checkbox" checked />
+                <span>Apply native shading to code blocks &amp; table headers</span>
+              </label>
+            </div>
+
+            <button id="btn-insert" class="btn btn-primary full-width" type="button">
+              Insert into OneNote
+            </button>
+          </div>
+        </section>
+
+        <!-- Tab 2: OneNote -> Markdown -->
+        <section id="panel-on-to-md" class="panel hidden" role="tabpanel" aria-labelledby="tab-on-to-md">
+          <div class="card">
+            <button id="btn-pull" class="btn btn-primary full-width" type="button">
+              Pull Active Page to Markdown
+            </button>
+            <div class="options-stack">
+              <label class="checkbox-row" for="chk-include-title">
+                <input id="chk-include-title" type="checkbox" checked />
+                <span>Include page title as <code># H1</code></span>
+              </label>
+              <label class="checkbox-row" for="chk-embed-images">
+                <input id="chk-embed-images" type="checkbox" />
+                <span>Embed images as base64 data URIs</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="editor-section grow">
+            <label class="field-label" for="md-output">Exported Markdown</label>
+            <textarea
+              id="md-output"
+              class="textarea output-textarea"
+              placeholder="Click &quot;Pull Active Page to Markdown&quot; to convert the current OneNote page."
+              readonly
+              spellcheck="false"
+            ></textarea>
+            <div class="meta-bar">
+              <span id="md-output-stats">0 lines · 0 chars</span>
+            </div>
+          </div>
+
+          <div class="btn-grid">
+            <button id="btn-copy" class="btn btn-secondary" type="button">Copy</button>
+            <button id="btn-download" class="btn btn-secondary" type="button">Download .md</button>
+            <button id="btn-send-to-editor" class="btn btn-secondary span-2" type="button">
+              Send to MD → OneNote Editor
+            </button>
+          </div>
+        </section>
+      </main>
+
+      <footer id="status-bar" class="status-bar status-info" role="status" aria-live="polite">
+        Ready.
+      </footer>
+    </div>
+
+    <script type="module" src="./src/taskpane/taskpane.ts"></script>
+  </body>
+</html>

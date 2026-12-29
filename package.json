@@ -1,0 +1,28 @@
+{
+  "name": "onedown",
+  "version": "1.0.0",
+  "description": "Office Add-in for OneNote on the Web to convert Markdown to native OneNote content and back.",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "dev": "vite --port 3000",
+    "build": "vite build && node scripts/copy-manifest.mjs",
+    "preview": "vite preview --port 3000",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "validate:manifest": "node scripts/validate-manifest.mjs",
+    "icons": "node scripts/generate-icons.mjs"
+  },
+  "dependencies": {
+    "marked": "^15.0.0"
+  },
+  "devDependencies": {
+    "@types/office-js": "^1.0.480",
+    "@vitejs/plugin-basic-ssl": "^1.2.0",
+    "jsdom": "^26.0.0",
+    "typescript": "^5.7.0",
+    "vite": "^6.0.0",
+    "vitest": "^3.0.0"
+  }
+}

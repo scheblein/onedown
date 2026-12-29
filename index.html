@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>OneDown — Markdown ↔ OneNote Add-in</title>
+    <link rel="icon" type="image/png" href="./assets/icon-32.png" />
+    <style>
+      :root {
+        --accent: #7719aa;
+        --accent-hover: #5e1388;
+        --accent-soft: #f5ecfa;
+        --bg: #f8f7fa;
+        --surface: #ffffff;
+        --text: #201f1e;
+        --muted: #605e5c;
+        --border: #e1dfdd;
+        --font-sans: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif;
+        --font-mono: 'Cascadia Code', Consolas, 'SFMono-Regular', Menlo, monospace;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font-family: var(--font-sans);
+        line-height: 1.55;
+      }
+      .container {
+        max-width: 820px;
+        margin: 0 auto;
+        padding: 40px 20px 64px;
+      }
+      header {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        margin-bottom: 18px;
+      }
+      header img {
+        border-radius: 10px;
+        box-shadow: 0 4px 12px rgba(119, 25, 170, 0.22);
+      }
+      h1 {
+        margin: 0;
+        font-size: 32px;
+        letter-spacing: -0.02em;
+        color: var(--accent);
+      }
+      .subtitle {
+        margin: 0 0 28px;
+        font-size: 17px;
+        color: var(--muted);
+      }
+      .cta-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin-bottom: 36px;
+      }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 11px 20px;
+        border-radius: 8px;
+        font-weight: 600;
+        font-size: 15px;
+        text-decoration: none;
+        border: 1px solid transparent;
+        transition: background 0.15s ease, border-color 0.15s ease;
+      }
+      .btn-primary {
+        background: var(--accent);
+        color: #fff;
+      }
+      .btn-primary:hover {
+        background: var(--accent-hover);
+      }
+      .btn-secondary {
+        background: var(--surface);
+        color: var(--text);
+        border-color: var(--border);
+      }
+      .btn-secondary:hover {
+        background: #f3f2f1;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+        gap: 16px;
+        margin-bottom: 28px;
+      }
+      .card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 20px;
+      }
+      .card h2 {
+        margin: 0 0 8px;
+        font-size: 17px;
+        color: var(--accent);
+      }
+      .card p, .card li {
+        font-size: 14px;
+        color: var(--muted);
+      }
+      ol {
+        margin: 8px 0 0;
+        padding-left: 20px;
+      }
+      ol li {
+        margin-bottom: 6px;
+      }
+      code {
+        font-family: var(--font-mono);
+        font-size: 13px;
+        background: #f3f2f1;
+        padding: 1px 5px;
+        border-radius: 4px;
+        color: var(--text);
+      }
+      .note {
+        background: var(--accent-soft);
+        border: 1px solid #d8b4eb;
+        border-radius: 10px;
+        padding: 16px 20px;
+        margin-bottom: 28px;
+        font-size: 14px;
+      }
+      footer {
+        font-size: 13px;
+        color: var(--muted);
+        border-top: 1px solid var(--border);
+        padding-top: 18px;
+      }
+      footer a {
+        color: var(--accent);
+        text-decoration: none;
+      }
+      footer a:hover {
+        text-decoration: underline;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <header>
+        <img src="./assets/icon-64.png" alt="OneDown icon" width="52" height="52" />
+        <h1>OneDown</h1>
+      </header>
+      <p class="subtitle">
+        A lightweight Office Add-in for <strong>OneNote on the Web</strong> that converts
+        GitHub-Flavored Markdown into native OneNote formatting and exports OneNote pages back to Markdown.
+      </p>
+
+      <div class="cta-row">
+        <a class="btn btn-primary" href="./manifest.xml" download="onedown-manifest.xml">
+          Download manifest.xml
+        </a>
+        <a class="btn btn-secondary" href="./taskpane.html">
+          Open Interactive Preview
+        </a>
+        <a class="btn btn-secondary" href="https://github.com/scheblein/onedown">
+          View on GitHub
+        </a>
+      </div>
+
+      <div class="note">
+        <strong>About on-the-fly paste:</strong> OneNote's Office Add-in JavaScript API does not expose
+        real-time paste or selection events, so OneDown gives you two fast alternatives:
+        (1) paste directly onto a page and click <strong>Convert MD</strong> on the Home ribbon, or
+        (2) enable <strong>Auto-insert on paste</strong> inside the OneDown task pane.
+      </div>
+
+      <div class="grid">
+        <div class="card">
+          <h2>MD → OneNote</h2>
+          <p>
+            Turns headings, bold/italic/strikethrough, links, nested lists, task checkboxes,
+            blockquotes, GFM tables, horizontal rules, and fenced code blocks into clean OneNote-supported HTML.
+          </p>
+        </div>
+        <div class="card">
+          <h2>OneNote → MD</h2>
+          <p>
+            Reads the active page's outlines, lists, formatting, tables, shaded code blocks,
+            and images (optional base64 embed) into clean GitHub-Flavored Markdown.
+          </p>
+        </div>
+        <div class="card">
+          <h2>Zero Backend</h2>
+          <p>
+            Runs 100% client-side inside your browser via GitHub Pages. Your notes never leave OneNote
+            or your device.
+          </p>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>How to sideload in OneNote on the Web</h2>
+        <ol>
+          <li>Click <strong>Download manifest.xml</strong> above.</li>
+          <li>Open <a href="https://www.onenote.com" target="_blank" rel="noopener">OneNote on the Web</a> and open any notebook page.</li>
+          <li>Go to <strong>Insert → Add-ins</strong> (or <strong>More Add-ins</strong>) → <strong>My Add-ins</strong>.</li>
+          <li>Choose <strong>Upload My Add-in</strong>, select the downloaded <code>manifest.xml</code>, and click <strong>Upload</strong>.</li>
+          <li>Look for the <strong>OneDown</strong> and <strong>Convert MD</strong> buttons on the <strong>Home</strong> tab.</li>
+        </ol>
+      </div>
+
+      <footer>
+        <p>
+          Open source under MIT license ·
+          <a href="https://github.com/scheblein/onedown">github.com/scheblein/onedown</a>
+        </p>
+      </footer>
+    </div>
+  </body>
+</html>
