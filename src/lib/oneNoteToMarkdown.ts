@@ -156,6 +156,17 @@ export function detectListTypeFromHtml(html: string): OneNoteListType {
   if (!html || !html.trim()) return 'None';
   if (/<ol\b/i.test(html)) return 'Number';
   if (/<ul\b/i.test(html)) return 'Bullet';
+  // OneNote sometimes emits list-style-type directly on <li> or inline wrapper
+  const listStyleMatch = html.match(/list-style(?:-type)?\s*:\s*([^;"']+)/i);
+  if (listStyleMatch) {
+    const styleVal = listStyleMatch[1].trim().toLowerCase();
+    if (/decimal|roman|alpha|latin|greek|armenian|georgian|leading-zero/.test(styleVal)) {
+      return 'Number';
+    }
+    if (/disc|circle|square/.test(styleVal)) {
+      return 'Bullet';
+    }
+  }
   return 'None';
 }
 
@@ -409,7 +420,7 @@ function tableToGfm(
   if (table.rows.length === 0) return '';
 
   const maxCols = Math.max(1, ...table.rows.map((r) => r.cells.length));
-  const rowStrings = table.rows.map((row) => {
+  const rowCellsMatrix = table.rows.map((row) => {
     const cells: string[] = [];
     for (let c = 0; c < maxCols; c++) {
       const cell = row.cells[c];
@@ -429,8 +440,27 @@ function tableToGfm(
       }
       cells.push(escapeTableCell(parts.join('<br>')));
     }
-    return `| ${cells.join(' | ')} |`;
+    return cells;
   });
+
+  // Unwrap redundant whole-cell **...** on header row when every non-empty header cell is bold
+  if (rowCellsMatrix.length > 0) {
+    const headerRow = rowCellsMatrix[0];
+    const nonEmptyHeaders = headerRow.filter((c) => c.trim().length > 0);
+    const allBold =
+      nonEmptyHeaders.length > 0 &&
+      nonEmptyHeaders.every((c) => /^\*\*[^*][\s\S]*\*\*$/.test(c.trim()));
+    if (allBold) {
+      rowCellsMatrix[0] = headerRow.map((c) => {
+        const trimmed = c.trim();
+        return /^\*\*[^*][\s\S]*\*\*$/.test(trimmed)
+          ? trimmed.slice(2, -2)
+          : c;
+      });
+    }
+  }
+
+  const rowStrings = rowCellsMatrix.map((cells) => `| ${cells.join(' | ')} |`);
 
   const separator = `| ${Array(maxCols).fill('---').join(' | ')} |`;
   if (rowStrings.length === 1) {
@@ -580,14 +610,25 @@ function tidyBlankLines(lines: string[]): string {
     const isList = /^\s*(?:[-*+]|\d+\.)\s+/.test(line);
     const isHeading = /^\s*#{1,6}\s+/.test(line);
     const isQuote = /^\s*>\s?/.test(line);
+    const isHr = line.trim() === '---';
 
     if (result.length > 0 && !prevBlank) {
       const prevLine = result[result.length - 1];
       const prevHeading = /^\s*#{1,6}\s+/.test(prevLine);
       const prevQuote = /^\s*>\s?/.test(prevLine);
+      const prevHr = prevLine.trim() === '---';
 
-      // Add blank line around headings, and when transitioning between list / quote / paragraph blocks
-      if (isHeading || prevHeading || (prevList && !isList) || (!prevList && isList) || (prevQuote && !isQuote) || (!prevQuote && isQuote)) {
+      // Add blank line around headings and horizontal rules, and when transitioning between list / quote / paragraph blocks
+      if (
+        isHeading ||
+        prevHeading ||
+        isHr ||
+        prevHr ||
+        (prevList && !isList) ||
+        (!prevList && isList) ||
+        (prevQuote && !isQuote) ||
+        (!prevQuote && isQuote)
+      ) {
         result.push('');
       }
     }

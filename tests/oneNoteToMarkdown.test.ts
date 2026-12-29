@@ -142,6 +142,28 @@ describe('oneNotePageToMarkdown', () => {
     expect(md).toBe('> Hello quote\n\n---');
   });
 
+  it('adds blank lines around horizontal rules when followed by a paragraph', () => {
+    const snapshot: OneNotePageSnapshot = {
+      title: '',
+      contents: [
+        {
+          type: 'outline',
+          left: 0,
+          top: 0,
+          isTitle: false,
+          paragraphs: [
+            { type: 'richText', text: 'Before rule', html: '<p>Before rule</p>', listType: 'None', children: [] },
+            { type: 'richText', text: '──────────────────────────────', html: '<p>──────────────────────────────</p>', listType: 'None', children: [] },
+            { type: 'richText', text: 'After rule', html: '<p>Check the <a href="https://example.com">repo</a>.</p>', listType: 'None', children: [] },
+          ],
+        },
+      ],
+    };
+
+    const md = oneNotePageToMarkdown(snapshot, { includeTitle: false });
+    expect(md).toBe('Before rule\n\n---\n\nCheck the [repo](https://example.com).');
+  });
+
   it('converts 1x1 shaded or monospace tables to fenced code blocks and data tables to GFM', () => {
     const snapshot: OneNotePageSnapshot = {
       title: '',
@@ -204,7 +226,7 @@ describe('oneNotePageToMarkdown', () => {
 
     const md = oneNotePageToMarkdown(snapshot, { includeTitle: false });
     expect(md).toContain('```\nconst x = 1;\n  return x;\n```');
-    expect(md).toContain('| **Col A** | **Col B** |');
+    expect(md).toContain('| Col A | Col B |');
     expect(md).toContain('| --- | --- |');
     expect(md).toContain('| a \\| b | line1<br>line2 |');
   });
@@ -333,9 +355,11 @@ describe('oneNotePageToMarkdown', () => {
 });
 
 describe('detectListTypeFromHtml', () => {
-  it('detects ordered and unordered list tags as fallback', () => {
+  it('detects ordered and unordered list tags and list-style-type as fallback', () => {
     expect(detectListTypeFromHtml('<ol><li>Item</li></ol>')).toBe('Number');
     expect(detectListTypeFromHtml('<ul><li>Item</li></ul>')).toBe('Bullet');
+    expect(detectListTypeFromHtml('<li style="list-style-type:decimal">Item</li>')).toBe('Number');
+    expect(detectListTypeFromHtml('<li style="list-style-type:disc">Item</li>')).toBe('Bullet');
     expect(detectListTypeFromHtml('<p>Plain paragraph</p>')).toBe('None');
   });
 });

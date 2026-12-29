@@ -50,7 +50,7 @@
                 <Control xsi:type="Button" id="OneDown.ShowTaskpaneBtn">
                   <Label resid="OneDown.TaskpaneBtn.Label"/>
                   <Supertip>
-                    <Title resid="OneDown.TaskpaneBtn.Label"/>
+                    <Title resid="OneDown.TaskpaneBtn.Title"/>
                     <Description resid="OneDown.TaskpaneBtn.Tooltip"/>
                   </Supertip>
                   <Icon>
@@ -66,7 +66,7 @@
                 <Control xsi:type="Button" id="OneDown.ConvertMdBtn">
                   <Label resid="OneDown.ConvertBtn.Label"/>
                   <Supertip>
-                    <Title resid="OneDown.ConvertBtn.Label"/>
+                    <Title resid="OneDown.ConvertBtn.Title"/>
                     <Description resid="OneDown.ConvertBtn.Tooltip"/>
                   </Supertip>
                   <Icon>
@@ -99,7 +99,9 @@
         <bt:String id="OneDown.GetStarted.Title" DefaultValue="Welcome to OneDown (Dev)"/>
         <bt:String id="OneDown.Group.Label" DefaultValue="OneDown Dev"/>
         <bt:String id="OneDown.TaskpaneBtn.Label" DefaultValue="OneDown"/>
+        <bt:String id="OneDown.TaskpaneBtn.Title" DefaultValue="Open OneDown Markdown Pane"/>
         <bt:String id="OneDown.ConvertBtn.Label" DefaultValue="Convert MD"/>
+        <bt:String id="OneDown.ConvertBtn.Title" DefaultValue="Convert Pasted Markdown"/>
       </bt:ShortStrings>
       <bt:LongStrings>
         <bt:String id="OneDown.GetStarted.Description" DefaultValue="Convert pasted Markdown into native OneNote formatting or export any page back to GitHub-Flavored Markdown."/>

@@ -122,6 +122,7 @@ function initUI(): void {
   const chkEmbedImages = byId<HTMLInputElement>('chk-embed-images');
   const mdOutput = byId<HTMLTextAreaElement>('md-output');
   const mdOutputStats = byId<HTMLSpanElement>('md-output-stats');
+  const btnClearOutput = byId<HTMLButtonElement>('btn-clear-output');
   const btnCopy = byId<HTMLButtonElement>('btn-copy');
   const btnDownload = byId<HTMLButtonElement>('btn-download');
   const btnSendToEditor = byId<HTMLButtonElement>('btn-send-to-editor');
@@ -344,6 +345,12 @@ function initUI(): void {
     } finally {
       setBusy(btnPull, false);
     }
+  });
+
+  btnClearOutput.addEventListener('click', () => {
+    mdOutput.value = '';
+    mdOutputStats.textContent = formatStats('');
+    setStatus('Exported Markdown cleared.', 'info');
   });
 
   btnCopy.addEventListener('click', async () => {

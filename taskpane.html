@@ -148,7 +148,12 @@
           </div>
 
           <div class="editor-section grow">
-            <label class="field-label" for="md-output">Exported Markdown</label>
+            <div class="editor-toolbar">
+              <label class="field-label" for="md-output">Exported Markdown</label>
+              <div class="toolbar-actions">
+                <button id="btn-clear-output" class="btn-link" type="button">Clear</button>
+              </div>
+            </div>
             <textarea
               id="md-output"
               class="textarea output-textarea"

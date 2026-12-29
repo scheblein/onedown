@@ -121,34 +121,84 @@ function readInfoField(
   return undefined;
 }
 
-function normalizeParagraphListInfo(
+export function normalizeParagraphListInfo(
   info: unknown,
   html: string
 ): { listType: OneNoteListType; listIndex?: number } {
   let listType: OneNoteListType = 'None';
   let listIndex: number | undefined;
 
-  if (info && typeof info === 'object') {
-    const rec = info as Record<string, unknown>;
-    const rawListType = readInfoField(rec, 'listType', 'ListType');
+  let payload: unknown = info;
+
+  // Handle JSON-stringified or plain-string payloads from Office.js runtimes
+  if (typeof payload === 'string') {
+    const trimmed = payload.trim();
+    if (trimmed.startsWith('{')) {
+      try {
+        payload = JSON.parse(trimmed);
+      } catch {
+        // Fall through to string matching below
+      }
+    }
+    if (typeof payload === 'string') {
+      if (/number|decimal|roman|alpha|ordered/i.test(payload)) {
+        listType = 'Number';
+      } else if (/bullet|disc|circle|square|unordered/i.test(payload)) {
+        listType = 'Bullet';
+      }
+    }
+  }
+
+  // Unwrap nested { value: ... } if present
+  if (
+    payload &&
+    typeof payload === 'object' &&
+    'value' in payload &&
+    (payload as Record<string, unknown>).value !== undefined
+  ) {
+    const inner = (payload as Record<string, unknown>).value;
+    if (inner && typeof inner === 'object') {
+      payload = inner;
+    } else if (typeof inner === 'string') {
+      return normalizeParagraphListInfo(inner, html);
+    }
+  }
+
+  if (payload && typeof payload === 'object') {
+    const rec = payload as Record<string, unknown>;
+    const rawListType =
+      readInfoField(rec, 'listType', 'ListType') ??
+      readInfoField(rec, 'type', 'Type') ??
+      readInfoField(rec, 'listStyle', 'ListStyle');
     const rawNumberType = readInfoField(rec, 'numberType', 'NumberType');
     const rawBulletType = readInfoField(rec, 'bulletType', 'BulletType');
     const rawIndex = readInfoField(rec, 'index', 'Index');
+    const rawIsNumbered = readInfoField(rec, 'isNumbered', 'IsNumbered');
+    const rawIsBullet = readInfoField(rec, 'isBullet', 'IsBullet');
 
     if (typeof rawIndex === 'number' && Number.isFinite(rawIndex) && rawIndex > 0) {
       listIndex = rawIndex;
     }
 
-    if (rawListType === OneNote.ListType?.number) {
+    const oneNoteListType =
+      typeof OneNote !== 'undefined' ? OneNote.ListType : undefined;
+
+    if (oneNoteListType && rawListType === oneNoteListType.number) {
       listType = 'Number';
-    } else if (rawListType === OneNote.ListType?.bullet) {
+    } else if (oneNoteListType && rawListType === oneNoteListType.bullet) {
       listType = 'Bullet';
     } else if (typeof rawListType === 'string') {
-      if (/number/i.test(rawListType)) listType = 'Number';
-      else if (/bullet/i.test(rawListType)) listType = 'Bullet';
+      if (/number|decimal|roman|alpha|ordered/i.test(rawListType)) listType = 'Number';
+      else if (/bullet|disc|circle|square|unordered/i.test(rawListType)) listType = 'Bullet';
     } else if (typeof rawListType === 'number') {
       if (rawListType === 1) listType = 'Number';
       else if (rawListType === 2) listType = 'Bullet';
+    }
+
+    if (listType === 'None' && rawIsNumbered === true) {
+      listType = 'Number';
+    } else if (listType === 'None' && rawIsBullet === true) {
+      listType = 'Bullet';
     }
 
     if (listType === 'None' && rawNumberType !== undefined && rawNumberType !== null) {
@@ -283,7 +333,7 @@ async function estimateNextOutlineTop(
   let maxBottom = 0;
   for (const item of bodyItems) {
     const top = typeof item.top === 'number' ? item.top : 90;
-    let estimatedHeight = 140;
+    let estimatedHeight = 100;
 
     if (item.type === OneNote.PageContentType.image) {
       estimatedHeight = 240;
@@ -297,25 +347,25 @@ async function estimateNextOutlineTop(
             if (t.rowCount === 1 && t.columnCount === 1) {
               const cellParaCount =
                 t.rows.items?.[0]?.cells.items?.[0]?.paragraphs.items?.length ?? 1;
-              sum += Math.max(1, cellParaCount) * 26 + 36;
+              sum += Math.max(1, cellParaCount) * 22 + 28;
             } else {
-              sum += Math.max(1, t.rowCount) * 34 + 32;
+              sum += Math.max(1, t.rowCount) * 30 + 24;
             }
           } else if (para.type === OneNote.ParagraphType.image) {
             sum += 240;
           } else {
             const childCount = para.paragraphs.items?.length ?? 0;
-            sum += 28 + childCount * 24;
+            sum += 22 + childCount * 20;
           }
         }
-        estimatedHeight = Math.max(140, sum);
+        estimatedHeight = Math.max(100, sum);
       }
     }
 
     maxBottom = Math.max(maxBottom, top + estimatedHeight);
   }
 
-  return Math.max(90, Math.round(maxBottom + 48));
+  return Math.max(90, Math.round(maxBottom + 28));
 }
 
 async function readParagraphCollection(
@@ -372,6 +422,15 @@ async function readParagraphCollection(
       const styleMeta = options.includeStyles
         ? mapParagraphStyle(para.richText.style)
         : {};
+      if (options.includeRichHtml) {
+        console.info('[OneDown] Pull debug:', {
+          text: para.richText.text ?? '',
+          html,
+          rawInfo: info,
+          listType,
+          listIndex,
+        });
+      }
       nodes.push({
         type: 'richText',
         text: para.richText.text ?? '',

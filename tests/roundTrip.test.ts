@@ -158,7 +158,7 @@ describe('Markdown ↔ OneNote round-trip', () => {
     expect(roundTripped).toContain('- Parent item\n  - Nested item');
     expect(roundTripped).toContain('> Stay focused');
     expect(roundTripped).toContain('---');
-    expect(roundTripped).toContain('| **Item** | **Owner** |');
+    expect(roundTripped).toContain('| Item | Owner |');
     expect(roundTripped).toContain('| Build | Alex |');
     expect(roundTripped).toContain('```\nconst a = 1;\n  console.log(a);\n```');
   });
