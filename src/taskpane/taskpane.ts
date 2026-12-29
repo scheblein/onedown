@@ -93,6 +93,9 @@ function slugifyFilename(markdown: string): string {
 function initUI(): void {
   const hostBadge = byId<HTMLSpanElement>('host-badge');
   const statusBar = byId<HTMLElement>('status-bar');
+  const appVersionEl = byId<HTMLSpanElement>('app-version');
+  appVersionEl.textContent =
+    typeof __APP_VERSION__ !== 'undefined' ? `v${__APP_VERSION__}` : 'v1.0.0';
 
   // Tabs
   const tabMdToOn = byId<HTMLButtonElement>('tab-md-to-on');

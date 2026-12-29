@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const root = resolve(import.meta.dirname, '..');
+const pkg = JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf8'));
 const manifests = [
   { file: 'manifest.xml', baseUrl: 'https://scheblein.github.io/onedown/' },
   { file: 'manifest.dev.xml', baseUrl: 'https://localhost:3000/' },
@@ -73,6 +74,15 @@ for (const { file, baseUrl } of manifests) {
       errors.push(`${file}: duplicate <Id> ${id} (already used in ${seenIds.get(id)})`);
     }
     seenIds.set(id, file);
+  }
+
+  // Version check aligned with package.json (e.g., 1.0.0.0 starts with 1.0.0.)
+  const versionMatch = xml.match(/<Version>([^<]+)<\/Version>/);
+  const expectedPrefix = `${pkg.version}.`;
+  if (!versionMatch || !versionMatch[1].trim().startsWith(expectedPrefix)) {
+    errors.push(
+      `${file}: <Version> "${versionMatch?.[1] ?? 'missing'}" does not match package.json version "${pkg.version}" (expected prefix "${expectedPrefix}")`
+    );
   }
 
   // Host checks

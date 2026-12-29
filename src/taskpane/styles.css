@@ -507,3 +507,31 @@ body {
   background: var(--err-bg);
   color: var(--err-text);
 }
+
+.app-meta-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 12px;
+  font-size: 11px;
+  color: var(--text-muted);
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.meta-links {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.meta-links a {
+  color: var(--accent);
+  text-decoration: none;
+  font-weight: 500;
+}
+
+.meta-links a:hover {
+  text-decoration: underline;
+}

@@ -129,6 +129,16 @@
         margin-bottom: 28px;
         font-size: 14px;
       }
+      .version-pill {
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--accent);
+        background: var(--accent-soft);
+        border: 1px solid #d8b4eb;
+        padding: 2px 9px;
+        border-radius: 999px;
+        vertical-align: middle;
+      }
       footer {
         font-size: 13px;
         color: var(--muted);
@@ -149,6 +159,7 @@
       <header>
         <img src="./assets/icon-64.png" alt="OneDown icon" width="52" height="52" />
         <h1>OneDown</h1>
+        <span class="version-pill" id="landing-version">v1.0.0</span>
       </header>
       <p class="subtitle">
         A lightweight Office Add-in for <strong>OneNote on the Web</strong> that converts
@@ -185,8 +196,9 @@
         <div class="card">
           <h2>OneNote → MD</h2>
           <p>
-            Reads the active page's outlines, lists, formatting, tables, shaded code blocks,
-            and images (optional base64 embed) into clean GitHub-Flavored Markdown.
+            Reads the active page's outlines, formatting, tables, shaded code blocks,
+            and images (optional base64 embed) into clean GitHub-Flavored Markdown, with a
+            fallback selector for indented lines on OneNote Web.
           </p>
         </div>
         <div class="card">
@@ -211,8 +223,9 @@
 
       <footer>
         <p>
-          Open source under MIT license ·
-          <a href="https://github.com/scheblein/onedown">github.com/scheblein/onedown</a>
+          OneDown v1.0.0 · Open source under MIT license ·
+          <a href="https://github.com/scheblein/onedown">GitHub</a> ·
+          <a href="https://github.com/scheblein/onedown/issues">Report an Issue</a>
         </p>
       </footer>
     </div>
