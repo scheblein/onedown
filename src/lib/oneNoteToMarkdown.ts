@@ -79,11 +79,15 @@ export interface OneNotePageSnapshot {
   contents: OneNoteContentNode[];
 }
 
+export type IndentedLineFallback = 'bullet' | 'number' | 'plain';
+
 export interface OneNoteToMarkdownOptions {
   /** Include the page title as a top-level `# Title` heading. Defaults to true. */
   includeTitle?: boolean;
   /** Embed base64 image data URIs when present. Defaults to false. */
   embedImages?: boolean;
+  /** Fallback format for indented child paragraphs when OneNote returns no list metadata (e.g. OneNote on the Web). Defaults to `'bullet'`. */
+  indentedFallback?: IndentedLineFallback;
 }
 
 const CODE_BG_COLORS = new Set(['#f3f2f1', '#f5f5f5', '#eeeeee', '#f4f4f4', '#f6f8fa']);
@@ -484,13 +488,15 @@ function unwrapItalicIfWhole(text: string): string {
 
 function renderParagraphs(
   paragraphs: OneNoteParagraphNode[],
-  depth: number,
-  embedImages: boolean
+  listDepth: number,
+  treeDepth: number,
+  embedImages: boolean,
+  indentedFallback: IndentedLineFallback
 ): string[] {
   const lines: string[] = [];
   let runningNumberIndex = 1;
   let lastWasNumber = false;
-  const indent = '  '.repeat(depth);
+  const indent = '  '.repeat(listDepth);
 
   for (const para of paragraphs) {
     if (para.type === 'richText') {
@@ -498,14 +504,51 @@ function renderParagraphs(
       const headingLevel = para.headingLevel ?? parsed.headingLevel;
       const rawLine = parsed.markdown.trim();
 
-      if (!rawLine && para.children.length === 0) {
+      if (!rawLine) {
         lastWasNumber = false;
         runningNumberIndex = 1;
-        lines.push('');
+        if (para.children.length === 0) {
+          lines.push('');
+        } else {
+          // Preserve block separation without emitting an empty bullet/number for empty container paragraphs
+          lines.push('');
+          lines.push(
+            ...renderParagraphs(
+              para.children,
+              listDepth,
+              treeDepth + 1,
+              embedImages,
+              indentedFallback
+            )
+          );
+        }
         continue;
       }
 
-      if (para.listType === 'Number') {
+      const isHeading = Boolean(headingLevel && headingLevel >= 1 && headingLevel <= 6);
+      const isHr = HR_LINE_RE.test(rawLine);
+      const unwrapped = unwrapItalicIfWhole(rawLine);
+      const isQuoteLine = Boolean(para.isQuote || QUOTE_PREFIX_RE.test(unwrapped));
+      const isTask = CHECKED_PREFIX_RE.test(rawLine) || UNCHECKED_PREFIX_RE.test(rawLine);
+
+      let effectiveListType: OneNoteListType;
+      if (para.listType !== 'None') {
+        effectiveListType = para.listType;
+      } else if (treeDepth >= 1 && !isHeading && !isHr && !isQuoteLine) {
+        if (isTask) {
+          effectiveListType = 'Bullet';
+        } else if (indentedFallback === 'bullet') {
+          effectiveListType = 'Bullet';
+        } else if (indentedFallback === 'number') {
+          effectiveListType = 'Number';
+        } else {
+          effectiveListType = 'None';
+        }
+      } else {
+        effectiveListType = 'None';
+      }
+
+      if (effectiveListType === 'Number') {
         const idx =
           typeof para.listIndex === 'number' && para.listIndex > 0
             ? para.listIndex
@@ -519,7 +562,7 @@ function renderParagraphs(
         lastWasNumber = false;
         runningNumberIndex = 1;
 
-        if (para.listType === 'Bullet') {
+        if (effectiveListType === 'Bullet') {
           if (CHECKED_PREFIX_RE.test(rawLine)) {
             lines.push(`${indent}- [x] ${rawLine.replace(CHECKED_PREFIX_RE, '')}`);
           } else if (UNCHECKED_PREFIX_RE.test(rawLine)) {
@@ -527,32 +570,35 @@ function renderParagraphs(
           } else {
             lines.push(`${indent}- ${rawLine}`);
           }
-        } else if (headingLevel && headingLevel >= 1 && headingLevel <= 6) {
+        } else if (isHeading && headingLevel) {
           // Strip wrapping bold if OneNote exported heading as bold text
           const cleanHeading = rawLine.replace(/^\*\*(.+)\*\*$/, '$1');
           lines.push(`${indent}${'#'.repeat(headingLevel)} ${cleanHeading}`);
-        } else if (HR_LINE_RE.test(rawLine)) {
+        } else if (isHr) {
           lines.push(`${indent}---`);
+        } else if (isQuoteLine) {
+          const quoteText = unwrapped.replace(QUOTE_PREFIX_RE, '').trim();
+          lines.push(`${indent}> ${quoteText}`);
+        } else if (CHECKED_PREFIX_RE.test(rawLine)) {
+          lines.push(`${indent}- [x] ${rawLine.replace(CHECKED_PREFIX_RE, '')}`);
+        } else if (UNCHECKED_PREFIX_RE.test(rawLine)) {
+          lines.push(`${indent}- [ ] ${rawLine.replace(UNCHECKED_PREFIX_RE, '')}`);
         } else {
-          // Detect blockquote convention: `▎ ...` or `*▎ ...*`
-          const unwrapped = unwrapItalicIfWhole(rawLine);
-          if (para.isQuote || QUOTE_PREFIX_RE.test(unwrapped)) {
-            const quoteText = unwrapped.replace(QUOTE_PREFIX_RE, '').trim();
-            lines.push(`${indent}> ${quoteText}`);
-          } else if (CHECKED_PREFIX_RE.test(rawLine)) {
-            lines.push(`${indent}- [x] ${rawLine.replace(CHECKED_PREFIX_RE, '')}`);
-          } else if (UNCHECKED_PREFIX_RE.test(rawLine)) {
-            lines.push(`${indent}- [ ] ${rawLine.replace(UNCHECKED_PREFIX_RE, '')}`);
-          } else {
-            lines.push(`${indent}${rawLine}`);
-          }
+          lines.push(`${indent}${rawLine}`);
         }
       }
 
       if (para.children.length > 0) {
-        const nextDepth =
-          para.listType === 'Bullet' || para.listType === 'Number' ? depth + 1 : depth;
-        lines.push(...renderParagraphs(para.children, nextDepth, embedImages));
+        const nextListDepth = effectiveListType !== 'None' ? listDepth + 1 : listDepth;
+        lines.push(
+          ...renderParagraphs(
+            para.children,
+            nextListDepth,
+            treeDepth + 1,
+            embedImages,
+            indentedFallback
+          )
+        );
       }
       continue;
     }
@@ -570,7 +616,15 @@ function renderParagraphs(
         lines.push('');
       }
       if (para.children.length > 0) {
-        lines.push(...renderParagraphs(para.children, depth, embedImages));
+        lines.push(
+          ...renderParagraphs(
+            para.children,
+            listDepth,
+            treeDepth + 1,
+            embedImages,
+            indentedFallback
+          )
+        );
       }
       continue;
     }
@@ -578,13 +632,29 @@ function renderParagraphs(
     if (para.type === 'image') {
       lines.push(`${indent}${formatImageMarkdown(para, embedImages)}`);
       if (para.children.length > 0) {
-        lines.push(...renderParagraphs(para.children, depth, embedImages));
+        lines.push(
+          ...renderParagraphs(
+            para.children,
+            listDepth,
+            treeDepth + 1,
+            embedImages,
+            indentedFallback
+          )
+        );
       }
       continue;
     }
 
     if (para.children.length > 0) {
-      lines.push(...renderParagraphs(para.children, depth, embedImages));
+      lines.push(
+        ...renderParagraphs(
+          para.children,
+          listDepth,
+          treeDepth + 1,
+          embedImages,
+          indentedFallback
+        )
+      );
     }
   }
 
@@ -608,27 +678,15 @@ function tidyBlankLines(lines: string[]): string {
     }
 
     const isList = /^\s*(?:[-*+]|\d+\.)\s+/.test(line);
-    const isHeading = /^\s*#{1,6}\s+/.test(line);
     const isQuote = /^\s*>\s?/.test(line);
-    const isHr = line.trim() === '---';
 
     if (result.length > 0 && !prevBlank) {
       const prevLine = result[result.length - 1];
-      const prevHeading = /^\s*#{1,6}\s+/.test(prevLine);
       const prevQuote = /^\s*>\s?/.test(prevLine);
-      const prevHr = prevLine.trim() === '---';
 
-      // Add blank line around headings and horizontal rules, and when transitioning between list / quote / paragraph blocks
-      if (
-        isHeading ||
-        prevHeading ||
-        isHr ||
-        prevHr ||
-        (prevList && !isList) ||
-        (!prevList && isList) ||
-        (prevQuote && !isQuote) ||
-        (!prevQuote && isQuote)
-      ) {
+      // Add blank line between consecutive non-blank blocks except within a list or blockquote
+      const keepTight = (prevList && isList) || (prevQuote && isQuote);
+      if (!keepTight) {
         result.push('');
       }
     }
@@ -647,6 +705,7 @@ export function oneNotePageToMarkdown(
 ): string {
   const includeTitle = options.includeTitle !== false;
   const embedImages = options.embedImages === true;
+  const indentedFallback: IndentedLineFallback = options.indentedFallback ?? 'bullet';
 
   const sections: string[] = [];
 
@@ -661,7 +720,7 @@ export function oneNotePageToMarkdown(
 
   for (const content of bodyContents) {
     if (content.type === 'outline') {
-      const rawLines = renderParagraphs(content.paragraphs, 0, embedImages);
+      const rawLines = renderParagraphs(content.paragraphs, 0, 0, embedImages, indentedFallback);
       const md = tidyBlankLines(rawLines);
       if (md) {
         sections.push(md);

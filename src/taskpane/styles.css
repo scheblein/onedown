@@ -308,6 +308,12 @@ body {
   color: var(--text-muted);
 }
 
+.field-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
 .textarea {
   width: 100%;
   min-height: 185px;

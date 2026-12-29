@@ -422,15 +422,6 @@ async function readParagraphCollection(
       const styleMeta = options.includeStyles
         ? mapParagraphStyle(para.richText.style)
         : {};
-      if (options.includeRichHtml) {
-        console.info('[OneDown] Pull debug:', {
-          text: para.richText.text ?? '',
-          html,
-          rawInfo: info,
-          listType,
-          listIndex,
-        });
-      }
       nodes.push({
         type: 'richText',
         text: para.richText.text ?? '',

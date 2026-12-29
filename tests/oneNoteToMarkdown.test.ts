@@ -164,6 +164,55 @@ describe('oneNotePageToMarkdown', () => {
     expect(md).toBe('Before rule\n\n---\n\nCheck the [repo](https://example.com).');
   });
 
+  it('separates consecutive plain paragraphs with blank lines while keeping lists and quotes tight', () => {
+    const snapshot: OneNotePageSnapshot = {
+      title: '',
+      contents: [
+        {
+          type: 'outline',
+          left: 0,
+          top: 0,
+          isTitle: false,
+          paragraphs: [
+            { type: 'richText', text: 'Run smoke tests', html: '<p>Run smoke tests</p>', listType: 'None', children: [] },
+            { type: 'richText', text: 'Tag v1.0.0', html: '<p>Tag <span style="font-family:Courier New">v1.0.0</span></p>', listType: 'None', children: [] },
+            { type: 'richText', text: 'Announce in #releases', html: '<p>Announce in <span style="font-family:Courier New">#releases</span></p>', listType: 'None', children: [] },
+            {
+              type: 'richText',
+              text: 'Item 1',
+              html: '<p>Item 1</p>',
+              listType: 'Bullet',
+              children: [
+                { type: 'richText', text: 'Nested', html: '<p>Nested</p>', listType: 'Bullet', children: [] },
+              ],
+            },
+            { type: 'richText', text: 'Item 2', html: '<p>Item 2</p>', listType: 'Bullet', children: [] },
+            { type: 'richText', text: '▎ Quote A', html: '<p><i>▎ Quote A</i></p>', listType: 'None', children: [] },
+            { type: 'richText', text: '▎ Quote B', html: '<p><i>▎ Quote B</i></p>', listType: 'None', children: [] },
+          ],
+        },
+      ],
+    };
+
+    const md = oneNotePageToMarkdown(snapshot, { includeTitle: false });
+    expect(md).toBe(
+      [
+        'Run smoke tests',
+        '',
+        'Tag `v1.0.0`',
+        '',
+        'Announce in `#releases`',
+        '',
+        '- Item 1',
+        '  - Nested',
+        '- Item 2',
+        '',
+        '> Quote A',
+        '> Quote B',
+      ].join('\n')
+    );
+  });
+
   it('converts 1x1 shaded or monospace tables to fenced code blocks and data tables to GFM', () => {
     const snapshot: OneNotePageSnapshot = {
       title: '',
@@ -281,7 +330,7 @@ describe('oneNotePageToMarkdown', () => {
     );
   });
 
-  it('does not indent children attached beneath a table or heading', () => {
+  it('handles children attached beneath a table or heading according to indentedFallback while respecting real metadata', () => {
     const snapshot: OneNotePageSnapshot = {
       title: '',
       contents: [
@@ -346,11 +395,189 @@ describe('oneNotePageToMarkdown', () => {
       ],
     };
 
-    const md = oneNotePageToMarkdown(snapshot, { includeTitle: false });
-    expect(md).toContain('## Heading\n\nParagraph under heading');
-    expect(md).toContain('```\nconst a = 1;\n\nconst b = 2;\n```');
-    expect(md).toContain('\n1. Run smoke tests\n2. Tag release');
-    expect(md).not.toContain('  1. Run smoke tests');
+    // With plain fallback: no synthetic bullet on 'Paragraph under heading', real Number list still wins
+    const mdPlain = oneNotePageToMarkdown(snapshot, {
+      includeTitle: false,
+      indentedFallback: 'plain',
+    });
+    expect(mdPlain).toContain('## Heading\n\nParagraph under heading');
+    expect(mdPlain).toContain('```\nconst a = 1;\n\nconst b = 2;\n```');
+    expect(mdPlain).toContain('\n1. Run smoke tests\n2. Tag release');
+    expect(mdPlain).not.toContain('  1. Run smoke tests');
+
+    // With default bullet fallback: real Number list still renders as 1./2., missing metadata becomes bullet
+    const mdBullet = oneNotePageToMarkdown(snapshot, { includeTitle: false });
+    expect(mdBullet).toContain('## Heading\n\n- Paragraph under heading');
+    expect(mdBullet).toContain('\n1. Run smoke tests\n2. Tag release');
+  });
+
+  it('supports indentedFallback modes (bullet, number, plain) on OneNote Web trees with null list metadata', () => {
+    const test1Snapshot: OneNotePageSnapshot = {
+      title: 'Test 1',
+      contents: [
+        {
+          type: 'outline',
+          left: 36,
+          top: 90,
+          isTitle: false,
+          paragraphs: [
+            {
+              type: 'richText',
+              text: 'Intro paragraph',
+              html: '<p>Intro paragraph</p>',
+              listType: 'None',
+              children: [
+                {
+                  type: 'richText',
+                  text: 'Finished GitHub Pages deployment',
+                  html: '<p>Finished GitHub Pages deployment</p>',
+                  listType: 'None',
+                  children: [
+                    {
+                      type: 'richText',
+                      text: 'Verified manifest.xml upload',
+                      html: '<p>Verified <span style="font-family:Courier New">manifest.xml</span> upload</p>',
+                      listType: 'None',
+                      children: [],
+                    },
+                    {
+                      type: 'richText',
+                      text: 'Tested ribbon buttons',
+                      html: '<p>Tested ribbon buttons</p>',
+                      listType: 'None',
+                      children: [],
+                    },
+                  ],
+                },
+                {
+                  type: 'richText',
+                  text: '☑ Build Markdown converter',
+                  html: '<p>☑ Build Markdown converter</p>',
+                  listType: 'None',
+                  children: [],
+                },
+                {
+                  type: 'richText',
+                  text: '☐ Try exporting back to Markdown',
+                  html: '<p>☐ Try exporting back to Markdown</p>',
+                  listType: 'None',
+                  children: [],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+
+    expect(oneNotePageToMarkdown(test1Snapshot, { indentedFallback: 'bullet' })).toBe(
+      [
+        '# Test 1',
+        '',
+        'Intro paragraph',
+        '',
+        '- Finished GitHub Pages deployment',
+        '  - Verified `manifest.xml` upload',
+        '  - Tested ribbon buttons',
+        '- [x] Build Markdown converter',
+        '- [ ] Try exporting back to Markdown',
+      ].join('\n')
+    );
+
+    const test3Snapshot: OneNotePageSnapshot = {
+      title: '',
+      contents: [
+        {
+          type: 'outline',
+          left: 36,
+          top: 90,
+          isTitle: false,
+          paragraphs: [
+            {
+              type: 'table',
+              rows: [
+                {
+                  cells: [
+                    {
+                      shadingColor: '#F3F2F1',
+                      paragraphs: [
+                        { type: 'richText', text: 'const ok = true;', html: '<p>const ok = true;</p>', listType: 'None', children: [] },
+                      ],
+                    },
+                  ],
+                },
+              ],
+              children: [
+                { type: 'richText', text: 'Run smoke tests', html: '<p>Run smoke tests</p>', listType: 'None', children: [] },
+                { type: 'richText', text: 'Tag v1.0.0', html: '<p>Tag <span style="font-family:Courier New">v1.0.0</span></p>', listType: 'None', children: [] },
+                { type: 'richText', text: 'Announce in #releases', html: '<p>Announce in <span style="font-family:Courier New">#releases</span></p>', listType: 'None', children: [] },
+              ],
+            },
+            // Empty container paragraph like OneNote Web emits before manually typed bullets
+            {
+              type: 'richText',
+              text: '',
+              html: '',
+              listType: 'None',
+              children: [
+                { type: 'richText', text: 'Banana', html: '<p>Banana</p>', listType: 'None', children: [] },
+                { type: 'richText', text: '', html: '', listType: 'None', children: [] },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+
+    expect(
+      oneNotePageToMarkdown(test3Snapshot, { includeTitle: false, indentedFallback: 'bullet' })
+    ).toBe(
+      [
+        '```',
+        'const ok = true;',
+        '```',
+        '',
+        '- Run smoke tests',
+        '- Tag `v1.0.0`',
+        '- Announce in `#releases`',
+        '',
+        '- Banana',
+      ].join('\n')
+    );
+
+    expect(
+      oneNotePageToMarkdown(test3Snapshot, { includeTitle: false, indentedFallback: 'number' })
+    ).toBe(
+      [
+        '```',
+        'const ok = true;',
+        '```',
+        '',
+        '1. Run smoke tests',
+        '2. Tag `v1.0.0`',
+        '3. Announce in `#releases`',
+        '',
+        '1. Banana',
+      ].join('\n')
+    );
+
+    expect(
+      oneNotePageToMarkdown(test3Snapshot, { includeTitle: false, indentedFallback: 'plain' })
+    ).toBe(
+      [
+        '```',
+        'const ok = true;',
+        '```',
+        '',
+        'Run smoke tests',
+        '',
+        'Tag `v1.0.0`',
+        '',
+        'Announce in `#releases`',
+        '',
+        'Banana',
+      ].join('\n')
+    );
   });
 });
 

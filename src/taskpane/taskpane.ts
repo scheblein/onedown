@@ -2,6 +2,7 @@ import {
   looksLikeMarkdown,
   markdownToOneNoteHtml,
 } from '../lib/markdownToOneNote';
+import type { IndentedLineFallback } from '../lib/oneNoteToMarkdown';
 import { SAMPLE_MARKDOWN } from '../services/mockOneNoteService';
 import {
   convertPageMarkdownInPlace,
@@ -120,6 +121,7 @@ function initUI(): void {
   const btnPull = byId<HTMLButtonElement>('btn-pull');
   const chkIncludeTitle = byId<HTMLInputElement>('chk-include-title');
   const chkEmbedImages = byId<HTMLInputElement>('chk-embed-images');
+  const indentedFallbackSelect = byId<HTMLSelectElement>('indented-fallback');
   const mdOutput = byId<HTMLTextAreaElement>('md-output');
   const mdOutputStats = byId<HTMLSpanElement>('md-output-stats');
   const btnClearOutput = byId<HTMLButtonElement>('btn-clear-output');
@@ -329,6 +331,7 @@ function initUI(): void {
       const result = await readActivePageSnapshot({
         includeTitle: chkIncludeTitle.checked,
         embedImages: chkEmbedImages.checked,
+        indentedFallback: indentedFallbackSelect.value as IndentedLineFallback,
       });
       mdOutput.value = result.markdown;
       mdOutputStats.textContent = formatStats(result.markdown);

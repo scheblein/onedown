@@ -28,6 +28,10 @@ OneDown provides the two closest frictionless alternatives:
 | Leading `# H1` → Page title | Optional | Optional |
 
 > **OneNote HTML subset:** `markdownToOneNoteHtml` intentionally avoids tags that OneNote's JS API strips or rejects (`<thead>`, `<tbody>`, `<th>`, `<pre>`, `<code>`, `<blockquote>`, `<hr>`, `<input>`) and escapes raw HTML blocks to prevent broken output or XSS.
+>
+> **OneNote on the Web platform notes:**
+> - `Paragraph.getParagraphInfo()` currently returns `null` in OneNote on the Web and `RichText.getHtml()` omits `<ol>`/`<ul>`/`<li>` wrappers, so native bulleted and numbered lists cannot be distinguished via the JS API. However, OneNote Web still preserves paragraph nesting depth, so **OneNote → MD** provides an **Indented lines (Web fallback)** selector (`Bullets (- )` default, `Numbered (1. )`, or `Plain paragraphs`). Real list metadata always takes precedence whenever the host returns it, and task checkboxes (`☑`/`☐`) always export as `- [x]`/`- [ ]`.
+> - OneNote on the Web ignores `<Supertip><Description>` on custom ribbon buttons (full rich tooltips appear in desktop Office only).
 
 ## Hosting via GitHub Pages
 
